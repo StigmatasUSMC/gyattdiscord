@@ -1,0 +1,73 @@
+using OpenQA.Selenium;
+using OpenQA.Selenium.Chrome;
+using OpenQA.Selenium.Support.UI;
+using System;
+using System.Diagnostics;
+using System.Threading;
+
+class Program
+{
+    static void Main()
+    {
+        // Launch Chrome with remote debugging
+        string chromePath = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        string chromeArgs = @"--remote-debugging-port=9222 --user-data-dir=C:\selenium-chrome-profile";
+        
+        ProcessStartInfo psi = new ProcessStartInfo
+        {
+            FileName = chromePath,
+            Arguments = chromeArgs,
+            UseShellExecute = true
+        };
+        
+        Process.Start(psi);
+        
+        // Give Chrome a moment to start up
+        Thread.Sleep(3000);
+
+        // Connect to the Chrome instance
+        var options = new ChromeOptions();
+        options.DebuggerAddress = "127.0.0.1:9222";
+
+        IWebDriver driver = new ChromeDriver(options);
+        WebDriverWait wait = new WebDriverWait(driver, TimeSpan.FromSeconds(30));
+
+        driver.Navigate().GoToUrl("https://discord.me/dashboard");
+
+        Console.WriteLine("Log in manually, then press ENTER to start auto-bumping...");
+        Console.ReadLine();
+
+        while (true)
+        {
+            try
+            {
+                Console.WriteLine($"[{DateTime.UtcNow}] Attempting bump...");
+
+                IWebElement bumpLink = wait.Until(d =>
+                {
+                    var el = d.FindElement(By.CssSelector("a.bump-btn"));
+                    return el.Displayed && el.Enabled ? el : null;
+                });
+
+                bumpLink.Click();
+
+                IWebElement confirmButton = wait.Until(d =>
+                {
+                    var el = d.FindElement(By.Id("bump-server-submit"));
+                    return el.Displayed && el.Enabled ? el : null;
+                });
+
+                confirmButton.Click();
+
+                Console.WriteLine($"[{DateTime.UtcNow}] Bump successful.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[{DateTime.UtcNow}] Bump failed: {ex.Message}");
+            }
+
+            Console.WriteLine("Sleeping for 6 hours and 1 minute...");
+            Thread.Sleep(TimeSpan.FromHours(6).Add(TimeSpan.FromMinutes(1)));
+        }
+    }
+}
